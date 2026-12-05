@@ -33,8 +33,8 @@ public interface GitHubStatusChecksConfigurations {
     boolean isSuppressLogs();
 
     /**
-     * Returns whether to suppress progress updates from the {@code io.jenkins.plugins.checks.status.FlowExecutionAnalyzer}.
-     * Queued, Checkout and Completed will still run but not 'onNewHead'
+     * Returns whether to suppress intermediate progress updates: the queued status, the in progress status published
+     * after a checkout and the updates for pipeline stages. The completed status is always published.
      *
      * @return true if progress updates should be skipped.
      */
