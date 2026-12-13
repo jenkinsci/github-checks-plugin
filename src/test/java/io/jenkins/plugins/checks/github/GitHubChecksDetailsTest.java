@@ -86,4 +86,23 @@ class GitHubChecksDetailsTest {
         assertThat(GitHubChecksDetails.truncateIfNeeded(text, 50)).isEqualTo("hello world");
         assertThat(GitHubChecksDetails.truncateIfNeeded(null, 50)).isNull();
     }
+
+    @Test
+    void shouldHandleHighSurrogateAtZeroContentBudget() {
+        String text = "\uD83D\uDE00".repeat(50);
+        int noteLength = String.format("%n%n... [Output truncated; original size was %d characters] ...", text.length())
+                .length();
+
+        String result = GitHubChecksDetails.truncateIfNeeded(text, noteLength + 1);
+        assertThat(result.length()).isLessThanOrEqualTo(noteLength + 1);
+        assertThat(result).contains("Output truncated");
+    }
+
+    @Test
+    void shouldNotSplitSurrogatePairWhenLimitSmallerThanNote() {
+        String text = "\uD83D\uDE00".repeat(50);
+
+        String result = GitHubChecksDetails.truncateIfNeeded(text, 1);
+        assertThat(result).isEmpty();
+    }
 }
