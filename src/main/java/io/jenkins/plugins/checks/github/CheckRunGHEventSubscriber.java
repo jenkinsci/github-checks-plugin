@@ -81,8 +81,9 @@ public class CheckRunGHEventSubscriber extends GHEventsSubscriber {
         try {
             GHEventPayload.CheckRun checkRun = GitHub.offline().parseEventPayload(new StringReader(payload), GHEventPayload.CheckRun.class);
             if (!RERUN_ACTION.equals(checkRun.getAction())) {
+                String action = checkRun.getAction();
                 LOGGER.log(Level.FINE,
-                        "Unsupported check run action: " + checkRun.getAction().replaceAll("[\r\n]", ""));
+                        "Unsupported check run action: " + (action == null ? "null" : action.replaceAll("[\r\n]", "")));
                 return;
             }
 
