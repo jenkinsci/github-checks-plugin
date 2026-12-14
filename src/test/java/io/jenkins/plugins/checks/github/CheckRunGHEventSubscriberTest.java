@@ -73,6 +73,16 @@ class CheckRunGHEventSubscriberTest {
     }
 
     @Test
+    void shouldIgnoreCheckRunEventWithNullOrUnsupportedAction() {
+        try (LogRecorder logRecorder = new LogRecorder().record(CheckRunGHEventSubscriber.class.getName(), Level.FINE).capture(2)) {
+            CheckRunGHEventSubscriber subscriber = new CheckRunGHEventSubscriber(mock(JenkinsFacade.class), mock(SCMFacade.class));
+            subscriber.onEvent(new GHSubscriberEvent("github", GHEvent.CHECK_RUN, "{\"check_run\":{}}"));
+            subscriber.onEvent(new GHSubscriberEvent("github", GHEvent.CHECK_RUN, "{\"action\":\"created\",\"check_run\":{}}"));
+            assertThat(logRecorder.getMessages()).contains("Unsupported check run action: null", "Unsupported check run action: created");
+        }
+    }
+
+    @Test
     void shouldThrowExceptionWhenCheckSuitesMissingFromPayload() {
         assertThatThrownBy(
                 () -> new CheckRunGHEventSubscriber(mock(JenkinsFacade.class), mock(SCMFacade.class))
