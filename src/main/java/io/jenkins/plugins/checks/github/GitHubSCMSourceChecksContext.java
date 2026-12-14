@@ -16,7 +16,7 @@ import java.util.Optional;
  */
 class GitHubSCMSourceChecksContext extends GitHubChecksContext {
     @CheckForNull
-    private final String sha;
+    private String sha;
     @CheckForNull
     private final Run<?, ?> run;
 
@@ -43,16 +43,16 @@ class GitHubSCMSourceChecksContext extends GitHubChecksContext {
     private GitHubSCMSourceChecksContext(final Job<?, ?> job, @CheckForNull final Run<?, ?> run, final String runURL, final SCMFacade scmFacade) {
         super(job, runURL, scmFacade);
         this.run = run;
-        this.sha = Optional.ofNullable(run).map(this::resolveHeadSha).orElseGet(() -> resolveHeadSha(job));
     }
 
     @Override
     public String getHeadSha() {
-        if (StringUtils.isBlank(sha)) {
+        String resolvedSha = resolveHeadSha();
+        if (StringUtils.isBlank(resolvedSha)) {
             throw new IllegalStateException("No SHA found for job: " + getJob().getName());
         }
 
-        return sha;
+        return resolvedSha;
     }
 
     @Override
@@ -84,7 +84,7 @@ class GitHubSCMSourceChecksContext extends GitHubChecksContext {
             return false;
         }
 
-        if (StringUtils.isBlank(sha)) {
+        if (StringUtils.isBlank(resolveHeadSha())) {
             logger.logError("No HEAD SHA found for %s", getRepository());
 
             return false;
@@ -112,6 +112,15 @@ class GitHubSCMSourceChecksContext extends GitHubChecksContext {
     @CheckForNull
     private GitHubSCMSource resolveSource() {
         return getScmFacade().findGitHubSCMSource(getJob()).orElse(null);
+    }
+
+    @CheckForNull
+    private String resolveHeadSha() {
+        if (sha == null) {
+            sha = Optional.ofNullable(run).map(this::resolveHeadSha).orElseGet(() -> resolveHeadSha(getJob()));
+        }
+
+        return sha;
     }
 
     @CheckForNull
