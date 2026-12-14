@@ -198,16 +198,16 @@ class GitHubChecksDetails {
         int originalLength = text.length();
         String truncationNote = String.format("%n%n... [Output truncated; original size was %d characters] ...", originalLength);
 
-        if (maxLength <= truncationNote.length()) {
-            return text.substring(0, Math.max(0, maxLength));
-        }
-
-        int targetContentLength = maxLength - truncationNote.length();
-        while (Character.isHighSurrogate(text.charAt(targetContentLength - 1))) {
+        int targetContentLength = maxLength <= truncationNote.length()
+                ? Math.max(0, maxLength)
+                : maxLength - truncationNote.length();
+        while (targetContentLength > 0 && Character.isHighSurrogate(text.charAt(targetContentLength - 1))) {
             targetContentLength--;
         }
 
-        return text.substring(0, targetContentLength) + truncationNote;
+        return maxLength <= truncationNote.length()
+                ? text.substring(0, targetContentLength)
+                : text.substring(0, targetContentLength) + truncationNote;
     }
 
     /**
