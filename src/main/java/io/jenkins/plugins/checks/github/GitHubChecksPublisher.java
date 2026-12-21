@@ -80,12 +80,9 @@ public class GitHubChecksPublisher extends ChecksPublisher {
             final var credentials = context.getCredentials();
 
             // Prevent publication with unsupported credential types
-            switch (credentials.getClass().getSimpleName()) {
-                case "GitHubAppCredentials":
-                case "VaultUsernamePasswordCredentialImpl":
-                    break;
-                default:
-                    return;
+            if (!(credentials instanceof GitHubAppCredentials)
+                    && !"VaultUsernamePasswordCredentialImpl".equals(credentials.getClass().getSimpleName())) {
+                return;
             }
 
             String apiUri = null;
