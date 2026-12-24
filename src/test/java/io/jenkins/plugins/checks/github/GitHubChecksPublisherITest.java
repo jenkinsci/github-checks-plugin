@@ -2,6 +2,9 @@ package io.jenkins.plugins.checks.github;
 
 import com.cloudbees.plugins.credentials.CredentialsMatchers;
 import com.cloudbees.plugins.credentials.CredentialsScope;
+import com.cloudbees.plugins.credentials.SystemCredentialsProvider;
+import com.cloudbees.plugins.credentials.common.StandardUsernameCredentials;
+import com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.InjectableValues;
@@ -19,6 +22,7 @@ import hudson.model.Job;
 import hudson.model.Queue;
 import hudson.model.Result;
 import hudson.model.Run;
+import hudson.plugins.git.GitSCM;
 import hudson.util.Secret;
 import io.jenkins.plugins.checks.api.ChecksAction;
 import io.jenkins.plugins.checks.api.ChecksAnnotation.ChecksAnnotationBuilder;
@@ -513,6 +517,69 @@ class GitHubChecksPublisherITest {
         finally {
             GitHubChecksPublisher.sleeper = originalSleeper;
         }
+    }
+
+    /**
+     * Checks should be published with credentials that extend {@link GitHubAppCredentials}, as other plugins provide.
+     */
+    @Issue("issue-426")
+    @Test
+    void shouldPublishWithCredentialsExtendingGitHubAppCredentials() throws Exception {
+        verifyCreatedCheckRuns(new GitHubAppCredentials(CredentialsScope.GLOBAL, "cred-id", null, "app-id", Secret.fromString(TEST_PRIVATE_KEY)) { }, 1);
+    }
+
+    /**
+     * Checks should be published with credentials of the Vault plugin, which are recognized by their class name.
+     */
+    @Test
+    void shouldPublishWithVaultCredentials() throws Exception {
+        class VaultUsernamePasswordCredentialImpl extends UsernamePasswordCredentialsImpl {
+            VaultUsernamePasswordCredentialImpl() throws Exception {
+                super(CredentialsScope.GLOBAL, "cred-id", null, "user", "password");
+            }
+        }
+
+        verifyCreatedCheckRuns(new VaultUsernamePasswordCredentialImpl(), 1);
+    }
+
+    /**
+     * Checks should not be published with unsupported credential types.
+     */
+    @Test
+    void shouldNotPublishWithUnsupportedCredentials() throws Exception {
+        verifyCreatedCheckRuns(new UsernamePasswordCredentialsImpl(CredentialsScope.GLOBAL, "cred-id", null, "user", "password"), 0);
+    }
+
+    /**
+     * Publishes a check for a job that uses Git SCM with the given credentials.
+     */
+    private void verifyCreatedCheckRuns(final StandardUsernameCredentials credentials, final int expected) throws Exception {
+        SystemCredentialsProvider.getInstance().getCredentials().add(credentials);
+        FreeStyleProject job = j.createFreeStyleProject();
+        Run<?, ?> run = buildSuccessfully(job);
+        job.setScm(new GitSCM(GitSCM.createRepoList("https://github.com/XiongKezhi/Sandbox.git", "cred-id"),
+                Collections.emptyList(), null, null, Collections.emptyList()));
+
+        GitHub gitHub = mock(GitHub.class);
+        GHRepository repository = mock(GHRepository.class);
+        when(gitHub.getRepository("XiongKezhi/Sandbox")).thenReturn(repository);
+
+        GHCheckRunBuilder createBuilder = mock(GHCheckRunBuilder.class, RETURNS_SELF);
+        doReturn(createStubCheckRun(1000)).when(createBuilder).create();
+        when(repository.createCheckRun(anyString(), anyString())).thenReturn(createBuilder);
+
+        try (var connector = mockStatic(Connector.class)) {
+            connector.when(() -> Connector.lookupScanCredentials(any(), any(), any(), any())).thenCallRealMethod();
+            connector.when(() -> Connector.connect(anyString(), eq(credentials))).thenReturn(gitHub);
+
+            new GitHubChecksPublisher(new GitSCMChecksContext(run, "https://ci.jenkins.io"),
+                    new PluginLogger(j.createTaskListener().getLogger(), "GitHub Checks"), "https://github.example.com/")
+                    .publish(new ChecksDetailsBuilder().withName("Created").withStatus(ChecksStatus.IN_PROGRESS).build());
+
+            connector.verify(() -> Connector.connect(anyString(), any()), times(expected));
+        }
+
+        verify(createBuilder, times(expected)).create();
     }
 
     @Test
